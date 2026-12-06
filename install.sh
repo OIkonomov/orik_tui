@@ -95,9 +95,21 @@ if ! env SUDO_USER="$target" ORIKCTL_STATE="$helper_state" \
 fi
 rm -rf "$helper_state"
 
+# A piped installer (curl | sudo bash) has no terminal on stdin, so it cannot
+# host a password prompt. Finish cleanly and name the next command instead of
+# waiting forever on input that can never arrive.
+if [ ! -t 0 ]; then
+    printf '>>> installed. The TUI needs a terminal: run "sudo -v && orikctl".\n'
+    exit 0
+fi
+if [ ! -r /dev/tty ]; then
+    printf '>>> no terminal; run "sudo -v && orikctl" as %s\n' "$target"
+    exit 0
+fi
+
 # Cache sudo for the deploy user with a prompt that is actually visible here,
-# not inside the tool's piped child. If it does not stick, the TUI's E key
-# repeats it with the screen suspended.
+# not inside a piped child. If it does not stick, the TUI's E key repeats it
+# with the screen suspended.
 printf '>>> sudo password for %s (one prompt)\n' "$target"
 sudo -u "$target" -H sudo -v </dev/tty >/dev/tty 2>&1 \
     || printf '>>> sudo not cached; press E in the TUI when it asks\n'
