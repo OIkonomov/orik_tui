@@ -84,21 +84,27 @@ if [ ! -r /dev/tty ]; then
     exit 0
 fi
 
-# The deploy user's sudo prompt happens here, before the full-screen UI owns the
-# terminal. SUDO_* is stripped so the engine treats that user as RUN_USER and
-# keeps its state under that user's home.
-printf '>>> installing the root helpers as %s\n' "$target"
-if ! sudo -u "$target" -H env -u SUDO_USER -u SUDO_UID -u SUDO_GID \
+# Helpers are a root action. Run the tool as root with SUDO_USER set and a
+# throwaway state dir: no nested sudo prompt, and the deploy user's home is
+# untouched by root-owned files.
+helper_state="$(mktemp -d)"
+printf '>>> installing the root helpers for %s\n' "$target"
+if ! env SUDO_USER="$target" ORIKCTL_STATE="$helper_state" \
     /usr/local/bin/orikctl helpers --yes </dev/tty >/dev/tty 2>&1; then
-    printf '>>> helpers failed; run "orikctl helpers --yes" as %s later\n' "$target"
+    printf '>>> helpers failed; run "orikctl helpers --yes" as %s\n' "$target"
 fi
+rm -rf "$helper_state"
 
-# Prove sudo works as the deploy user, not as root: the TUI's clone and install
-# paths use sudo -n, and a prompt behind the alt-screen would deadlock the UI.
+# Cache sudo for the deploy user with a prompt that is actually visible here,
+# not inside the tool's piped child. If it does not stick, the TUI's E key
+# repeats it with the screen suspended.
+printf '>>> sudo password for %s (one prompt)\n' "$target"
+sudo -u "$target" -H sudo -v </dev/tty >/dev/tty 2>&1 \
+    || printf '>>> sudo not cached; press E in the TUI when it asks\n'
+
 if ! sudo -u "$target" -H env -u SUDO_USER -u SUDO_UID -u SUDO_GID \
     sudo -n true </dev/tty >/dev/tty 2>&1; then
-    printf '>>> sudo is not available non-interactively for %s; run "orikctl helpers --yes" as that user\n' "$target" >&2
-    exit 1
+    printf '>>> sudo is not cached for %s; press E in the TUI when it asks\n' "$target"
 fi
 
 rm -rf "$tmp"
