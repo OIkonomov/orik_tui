@@ -3,7 +3,7 @@
 # the checksum before replacing /usr/local/bin/orikctl.
 set -Eeuo pipefail
 
-BASE_URL="${BASE_URL:-https://github.com/OIkonomov/orik_online/releases/latest/download}"
+BASE_URL="${BASE_URL:-https://raw.githubusercontent.com/OIkonomov/orik_tui/main}"
 DRY_RUN=0
 RUN=1
 
